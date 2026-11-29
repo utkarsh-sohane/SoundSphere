@@ -2,104 +2,99 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from "react-redux";
-import { useTranslation } from 'react-i18next';
+import { Search, Send, X } from 'lucide-react';
+import { FormPage, Field } from '../../components/FormParts';
 
 export default function New() {
-  const { t } = useTranslation();
   const [content, setContent] = useState('');
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [trackId, setTrackId] = useState(null);
-  const [tracks, setTracks] = useState([]); // This will hold the search results
+  const [tracks, setTracks] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
   const { userId } = useSelector((state) => state.userState);
 
   const handleSearch = async (event) => {
     setSearchTerm(event.target.value);
-    if (!event.target.value) {
-      setTracks([]);
-      return;
-    }
+    if (!event.target.value) { setTracks([]); return; }
     try {
-      const response = await axios.get(import.meta.env.VITE_SERVER_URL + `/api/search?q=${searchTerm}`);
-      console.log(response.data.tracks)
-      setTracks(response.data.tracks);
-    } catch (error) {
-      console.error(error);
-    }
+      const { data } = await axios.get(import.meta.env.VITE_SERVER_URL + `/api/search?q=${encodeURIComponent(event.target.value)}`);
+      setTracks(data.tracks || []);
+    } catch (error) { console.error(error); }
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     try {
-      const response = await axios.post(import.meta.env.VITE_SERVER_URL + '/api/posts', {
-        content,
-        trackId,
-        userId
-      });
-    } catch (error) {
-      console.error(error);
-    }
-    navigate('/posts');
+      await axios.post(import.meta.env.VITE_SERVER_URL + '/api/posts', { content, trackId, userId });
+      navigate('/posts');
+    } catch (error) { console.error(error); }
   };
 
-
-
-  const handleCancel = () => {
-    setTrackId(null);
-    setSelectedTrack(null);
-    setSearchTerm('');
-  };
+  const handleCancel = () => { setTrackId(null); setSelectedTrack(null); setSearchTerm(''); };
 
   return (
-    <div className="flex justify-center m-12 mx-24 space-x-2">
-      <div className="w-1/2">
-        <h1 className="text-2xl font-bold">{t("newPost")}</h1>
-        <form>
+    <FormPage title="New post">
+      <form onSubmit={handleSubmit} className="card p-6 flex flex-col gap-5">
+        <Field label="Message">
           <textarea
-            className="w-full h-32 p-2 rounded-lg mt-12"
-            placeholder={t("postContentPrompt")}
+            className="input min-h-[96px]"
+            placeholder="Share a track or a thought"
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={e => setContent(e.target.value)}
           />
-        </form>
-        <input
-          type="text"
-          placeholder={t("postSelectMusic")}
-          value={searchTerm}
-          onChange={handleSearch}
-          className="w-full p-2 border rounded mt-12"
-        />
-        {trackId && (
-          <div className='flex m-2 items-center'>
-            {selectedTrack.title}
-            <img src={import.meta.env.VITE_SERVER_URL + selectedTrack.cover} alt=""
-              className='ml-auto rounded-lg h-8 w-8' />
-            <button onClick={handleCancel} className="border border-red-400 rounded-lg py-1 px-2 ml-1.5 hover:bg-red-400">
-              {t("cancel")}
-            </button>
-          </div>
-        )}
-        <ul className="mt-2">
-          {!!tracks.length && tracks.map(track => (
-            <li
-              key={track._id}
-              className={`p-2 ${trackId === track._id ? 'bg-gray-300' : 'hover:bg-gray-100'} cursor-pointer rounded-lg`}
-              onClick={() => { setTrackId(track._id); setSelectedTrack(track); setSearchTerm(track.title); }}
-            >
-              <div className='flex items-center'>
-                {track.title}
-                <img src={import.meta.env.VITE_SERVER_URL + track.cover} alt=""
-                  className='ml-auto rounded-lg h-8 w-8' />
-              </div>
-            </li>
-          ))}
-        </ul>
+        </Field>
 
-        <button onClick={handleSubmit} className="bg-orange-400 text-white rounded-lg px-4 py-2 mt-2">
-          {t("post")}
+        <Field label="Attach a song">
+          <div className="relative">
+            <Search size={16} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-sphere-faded pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search for a track"
+              value={searchTerm}
+              onChange={handleSearch}
+              className="input pl-9"
+            />
+          </div>
+
+          {selectedTrack && (
+            <div className="row mt-3 border border-sphere-border">
+              <img src={import.meta.env.VITE_SERVER_URL + selectedTrack.cover} alt="" className="w-10 h-10 rounded-md object-cover flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-sphere-text truncate">{selectedTrack.title}</p>
+                <p className="text-xs text-sphere-subtext truncate">{selectedTrack.artist}</p>
+              </div>
+              <button type="button" onClick={handleCancel} className="icon-btn hover:!text-sphere-danger" aria-label="Remove song">
+                <X size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+          )}
+
+          {tracks.length > 0 && !selectedTrack && (
+            <div className="mt-2 panel overflow-hidden p-1">
+              {tracks.slice(0, 6).map(track => (
+                <button
+                  type="button"
+                  key={track._id}
+                  className="row w-full text-left"
+                  onClick={() => { setTrackId(track._id); setSelectedTrack(track); setSearchTerm(track.title); setTracks([]); }}
+                >
+                  <img src={import.meta.env.VITE_SERVER_URL + track.cover} alt="" className="w-10 h-10 rounded-md object-cover flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-sphere-text truncate">{track.title}</p>
+                    <p className="text-xs text-sphere-subtext truncate">{track.artist}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </Field>
+
+        <button type="submit" disabled={!content.trim()} className="btn-primary w-full">
+          <Send size={16} strokeWidth={1.5} />
+          Post
         </button>
-      </div>
-    </div>
+      </form>
+    </FormPage>
   );
 }

@@ -1,63 +1,79 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { Search } from 'lucide-react';
 
-const SearchBar = ({ onSearch }) => {
-  const { t } = useTranslation();
+const SearchBar = ({ onSearch = async () => ({ tracks: [], users: [] }), inputClassName = '' }) => {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
+  const [results, setResults] = useState({ tracks: [], users: [] });
   const [showResults, setShowResults] = useState(false);
   const navigate = useNavigate();
 
   const handleSearch = async (event) => {
     const value = event.target.value;
     setQuery(value);
-    if (value.length >= 2) { // Only search if query length >= 2 for performance
+    if (value.length >= 2) {
       const data = await onSearch(value);
-      setResults(data);
+      setResults(data || { tracks: [], users: [] });
       setShowResults(true);
     } else {
-      setResults([]);
+      setResults({ tracks: [], users: [] });
       setShowResults(false);
     }
   };
 
   const handleBlur = () => {
-    // Hide results when user clicks away from the search bar
-    setTimeout(() => setShowResults(false), 200); // Delay to allow click on results
+    setTimeout(() => setShowResults(false), 200);
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    navigate(`/search/${query}`);
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) return;
+    navigate(`/search/${encodeURIComponent(trimmedQuery)}`);
+    setShowResults(false);
   };
 
   return (
-    <div>
-      <form onSubmit={handleSubmit} className="relative flex">
+    <div className="relative">
+      <form onSubmit={handleSubmit} className="relative flex items-center">
+        <Search size={16} strokeWidth={1.5} className="absolute left-3 text-sphere-faded pointer-events-none" />
         <input
           type="text"
           value={query}
           onChange={handleSearch}
           onBlur={handleBlur}
-          placeholder={t("searchPrompt")}
-          className="h-9 w-64 px-4 py-1 border border-gray-300 rounded-2xl focus:outline-none focus:border-orange-400"
+          placeholder="Search"
+          aria-label="Search"
+          className={`input !h-9 pl-9 ${inputClassName}`}
         />
-        {showResults && !!results.tracks.length && (
-          <div className="absolute left-0 right-0 top-8 mt-1 bg-white shadow-lg z-10 flex flex-col rounded-lg ">
-            {results.tracks.map((item, index) => (
-              <Link to={`/search/${item.title}`} key={index} className="w-full p-2 hover:bg-gray-100 rounded-lg">
-                {item.title}
+      </form>
+
+      {showResults && !!(results.tracks?.length) && (
+        <div className="absolute left-0 right-0 top-full mt-2 panel z-50 overflow-hidden">
+          <div className="p-1">
+            {results.tracks.slice(0, 6).map((item, i) => (
+              <Link
+                to={`/search/${encodeURIComponent(item.title)}`}
+                key={i}
+                className="row w-full"
+                onClick={() => setShowResults(false)}
+              >
+                {item.cover && (
+                  <img
+                    src={`${import.meta.env.VITE_SERVER_URL}${item.cover}`}
+                    alt={item.title}
+                    className="w-8 h-8 rounded-md object-cover flex-shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-sphere-text truncate">{item.title}</p>
+                  {item.artist && <p className="text-xs text-sphere-faded truncate">{item.artist}</p>}
+                </div>
               </Link>
             ))}
           </div>
-        )}
-        <button type="submit" className='ml-1'>
-          <svg className="size-4 ml-1 w-6 h-6 stroke-2 stroke-gray-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-          </svg>
-        </button>
-      </form>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,108 +4,155 @@ import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../utils/loginStatus';
 import SearchBar from './SearchBar';
 import axios from 'axios';
-import { useTranslation } from 'react-i18next';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Menu, Sun, Moon, ChevronDown, LogOut, Settings, UserCircle,
+  ArrowLeft, Minus, Square, X
+} from 'lucide-react';
+import NotificationBell from './NotificationBell';
 
-const TopBar = ({ toggleTheme }) => {
-  const { t } = useTranslation();
+const fallbackAvatar = (name) =>
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'U')}&background=2c2c2f&color=ededed&size=40`;
+
+const menuItem = 'w-full flex items-center gap-3 h-9 px-3 rounded-lg text-sm transition-colors text-sphere-subtext hover:bg-sphere-elevated hover:text-sphere-text';
+
+const TopBar = ({ toggleTheme, darkMode, onMenuToggle }) => {
   const { isLoggedIn, userId, name, avatar } = useSelector((state) => state.userState);
   const [inElectron, setInElectron] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const handleClose = () => {
-    window.electron.close();
-  };
-
-  const handleMinimize = () => {
-    window.electron.minimize();
-  };
-
-  const handleMaximize = () => {
-    window.electron.maximize();
-  };
+  const handleClose = () => window.electron.close();
+  const handleMinimize = () => window.electron.minimize();
+  const handleMaximize = () => window.electron.maximize();
 
   const fetchSearchResults = async (query) => {
     try {
-      const response = await axios.get(import.meta.env.VITE_SERVER_URL + `/api/search?q=${query}`);
-      return response.data;
+      const response = await axios.get(import.meta.env.VITE_SERVER_URL + `/api/search?q=${encodeURIComponent(query)}`);
+      return response.data || { tracks: [], users: [] };
     } catch (error) {
       console.error('Failed to fetch search results', error);
-      return [];
+      return { tracks: [], users: [] };
     }
   };
 
   useEffect(() => {
-    if (window.electron !== undefined) {
-      setInElectron(true);
-    }
+    if (window.electron !== undefined) setInElectron(true);
   }, []);
 
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handler = () => setDropdownOpen(false);
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
+  }, [dropdownOpen]);
+
   return (
-    <div className="bg-gray-50 h-16 py-4 flex items-center" style={{ WebkitAppRegion: 'drag', WebkitUserSelect: 'none' }}>
-      <div className="p-4 flex" style={{ WebkitAppRegion: 'no-drag' }}>
-        <button onClick={() => navigate(-1)}>
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"
-            className="size-8 mr-4 border p-1 rounded-xl">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-          </svg>
+    <header
+      className="h-14 flex items-center gap-2 px-4 flex-shrink-0 bg-sphere-surface border-b border-sphere-border text-sphere-text"
+      style={{ WebkitAppRegion: 'drag', WebkitUserSelect: 'none', zIndex: 10 }}
+    >
+      <div className="md:hidden" style={{ WebkitAppRegion: 'no-drag' }}>
+        <button onClick={onMenuToggle} className="icon-btn" aria-label="Open menu">
+          <Menu size={18} strokeWidth={1.5} />
         </button>
+      </div>
+
+      <div className="hidden md:block" style={{ WebkitAppRegion: 'no-drag' }}>
+        <button onClick={() => navigate(-1)} className="icon-btn" aria-label="Go back">
+          <ArrowLeft size={16} strokeWidth={1.5} />
+        </button>
+      </div>
+
+      <div className="flex-1 max-w-md" style={{ WebkitAppRegion: 'no-drag' }}>
         <SearchBar onSearch={fetchSearchResults} />
       </div>
 
-      <div className='h-16 ml-auto flex items-center justify-center' style={{ WebkitAppRegion: 'no-drag' }}>
+      <div className="ml-auto flex items-center gap-2" style={{ WebkitAppRegion: 'no-drag' }}>
+        <button onClick={toggleTheme} className="icon-btn flex-shrink-0" aria-label="Toggle theme">
+          {darkMode ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
+        </button>
+
+        <div className="relative">
+          <NotificationBell />
+        </div>
 
         {!isLoggedIn ? (
-          <Link to='/users/login' className='flex items-center p-0.5 rounded-2xl border mr-8'>
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-            </svg>
-
-            <div className="ml-2 mr-4 rounded">
-              {t("login")}
-            </div>
+          <Link to="/users/login" className="btn-primary flex-shrink-0">
+            Sign in
           </Link>
         ) : (
-          <div className='flex items-center rounded-3xl border pr-2 mr-4 ml-auto' style={{ WebkitAppRegion: 'no-drag' }}>
-            <img src={import.meta.env.VITE_SERVER_URL + avatar} alt="" className='size-9 rounded-full' />
-            <div className="px-3">
-              {name}
-            </div>
-            <div className="relative group">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"
-                className="size-5 mr-1">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-              <div className="absolute hidden group-hover:block bg-white shadow-lg rounded-md w-36 -left-28">
-                <button onClick={() => navigate(`/profile/${userId}`)} className="block px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100 w-full">{t("personalProfile")}</button>
-                <button onClick={() => navigate('/users/update')} className="px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100 w-full">{t("updateInfo")}</button>
-                <button onClick={() => logoutUser(dispatch)} className="px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100 w-full">{t("logout")}</button>
-              </div>
-            </div>
+          <div className="relative" onClick={(e) => { e.stopPropagation(); setDropdownOpen(!dropdownOpen); }}>
+            <button
+              className="flex items-center gap-2 h-9 pl-1 pr-3 rounded-full border border-sphere-border bg-sphere-elevated transition-colors hover:bg-sphere-muted"
+              aria-haspopup="menu"
+              aria-expanded={dropdownOpen}
+            >
+              <img
+                src={avatar ? import.meta.env.VITE_SERVER_URL + avatar : fallbackAvatar(name)}
+                alt={name || 'User'}
+                onError={e => { e.target.src = fallbackAvatar(name); }}
+                className="w-7 h-7 rounded-full object-cover"
+              />
+              <span className="hidden sm:inline text-sm font-medium max-w-24 truncate text-sphere-text">{name}</span>
+              <ChevronDown
+                size={14}
+                strokeWidth={1.5}
+                className={`text-sphere-subtext transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {dropdownOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute right-0 top-full mt-2 w-48 panel overflow-hidden z-50"
+                  role="menu"
+                >
+                  <div className="p-2 flex flex-col gap-0.5">
+                    <button onClick={() => { navigate(`/profile/${userId}`); setDropdownOpen(false); }} className={menuItem}>
+                      <UserCircle size={16} strokeWidth={1.5} />
+                      Profile
+                    </button>
+                    <button onClick={() => { navigate('/users/update'); setDropdownOpen(false); }} className={menuItem}>
+                      <Settings size={16} strokeWidth={1.5} />
+                      Settings
+                    </button>
+                    <div className="my-1 h-px bg-sphere-border" />
+                    <button
+                      onClick={() => { logoutUser(dispatch); setDropdownOpen(false); }}
+                      className="w-full flex items-center gap-3 h-9 px-3 rounded-lg text-sm transition-colors text-sphere-danger hover:bg-sphere-elevated"
+                    >
+                      <LogOut size={16} strokeWidth={1.5} />
+                      Sign out
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
       </div>
 
-      {inElectron &&
-        <div className="flex justify-end space-x-2 p-2" style={{ WebkitAppRegion: 'no-drag' }}>
-          <button onClick={handleMinimize} className="bg-gray-50 hover:bg-gray-200 w-8 h-8 flex items-center justify-center rounded-lg">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-6">
-              <path fillRule="evenodd" d="M4.25 12a.75.75 0 0 1 .75-.75h14a.75.75 0 0 1 0 1.5H5a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
-            </svg>
+      {inElectron && (
+        <div className="flex gap-1 ml-2" style={{ WebkitAppRegion: 'no-drag' }}>
+          <button onClick={handleMinimize} className="icon-btn" aria-label="Minimize">
+            <Minus size={14} strokeWidth={1.5} />
           </button>
-          <button onClick={handleMaximize} className="bg-gray-50 hover:bg-gray-200 w-8 h-8 flex items-center justify-center rounded-lg">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-6">
-              <path fillRule="evenodd" d="M3 9a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 9Zm0 6.75a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
-            </svg>
+          <button onClick={handleMaximize} className="icon-btn" aria-label="Maximize">
+            <Square size={12} strokeWidth={1.5} />
           </button>
-          <button onClick={handleClose} className="bg-grey-50 hover:bg-red-400 w-8 h-8 flex items-center justify-center rounded-lg">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="size-6">
-              <path fillRule="evenodd" d="M5.47 5.47a.75.75 0 0 1 1.06 0L12 10.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L13.06 12l5.47 5.47a.75.75 0 1 1-1.06 1.06L12 13.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L10.94 12 5.47 6.53a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
-            </svg>
+          <button onClick={handleClose} className="icon-btn hover:!text-sphere-danger" aria-label="Close">
+            <X size={14} strokeWidth={1.5} />
           </button>
         </div>
-      }
-    </div>
+      )}
+    </header>
   );
 };
 

@@ -16,7 +16,8 @@ async function sendMessage(senderId, receiverId, text) {
     const newMessage = new Message({
       senderId,
       receiverId,
-      message: text
+      message: text,
+      read: false
     });
 
     await newMessage.save();

@@ -1,15 +1,18 @@
 {
-  "name": "zero-music-backend",
+  "name": "soundsphere-backend",
   "version": "1.0.0",
-  "description": "The backend for ZeroMusic",
+  "description": "The backend for SoundSphere",
   "type": "module",
-  "export": "app.js",
+  "main": "app.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start" : "node app.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "author": "Haowen Hou",
-  "license": "ISC",
+  "author": "Utkarsh Sohane",
+  "license": "MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",

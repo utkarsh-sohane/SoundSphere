@@ -1,35 +1,402 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-/* Base Styles (Light Mode by default) */
-body.light-mode {
-    background-color: #ffffff;
-    color: #000000;
+
+/*
+  SoundSphere design tokens
+  Direction: a late-night listening room. Graphite surfaces stay quiet, one amber
+  accent marks selection and playback, cover art carries the color.
+*/
+:root,
+:root.dark {
+  /* Surfaces */
+  --sphere-surface:  #0f0f10;
+  --sphere-base:     #141415;
+  --sphere-card:     #19191b;
+  --sphere-elevated: #232325;
+  --sphere-muted:    #2c2c2f;
+  --sphere-border:   rgba(237, 237, 237, 0.08);
+
+  /* Text */
+  --sphere-text:     #ededed;
+  --sphere-subtext:  #a1a1a6;
+  --sphere-faded:    #85858b;
+
+  /* Accent: amber. --sphere-accent-ink is the text color used on accent fills */
+  --sphere-accent:       #e0a030;
+  --sphere-accent-text:  #e0a030;
+  --sphere-accent-ink:   #1a1305;
+  --sphere-accent-soft:  rgba(224, 160, 48, 0.12);
+
+  /* Semantic */
+  --sphere-success:  #4cc38a;
+  --sphere-warning:  #e0a030;
+  --sphere-danger:   #e5484d;
+
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #2c2c2f;
+  --scrollbar-thumb-hover: #85858b;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-menu: 200ms;
+  --dur-enter: 300ms;
+}
+
+:root.light {
+  --sphere-surface:  #f4f4f5;
+  --sphere-base:     #fafafa;
+  --sphere-card:     #ffffff;
+  --sphere-elevated: #f4f4f5;
+  --sphere-muted:    #e6e6e8;
+  --sphere-border:   rgba(23, 23, 23, 0.08);
+
+  --sphere-text:     #171717;
+  --sphere-subtext:  #525252;
+  --sphere-faded:    #737373;
+
+  --sphere-accent:       #d98f0f;
+  --sphere-accent-text:  #8a5a05;
+  --sphere-accent-ink:   #1a1305;
+  --sphere-accent-soft:  rgba(217, 143, 15, 0.12);
+
+  --sphere-success:  #16a34a;
+  --sphere-warning:  #b45309;
+  --sphere-danger:   #dc2626;
+
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --scrollbar-thumb: #d4d4d8;
+  --scrollbar-thumb-hover: #737373;
+}
+
+/* ─── Base ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  background-color: var(--sphere-base);
+  color: var(--sphere-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+.scrollbar-hide { scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+::selection {
+  background: var(--sphere-accent-soft);
+  color: var(--sphere-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sphere-accent);
+  outline-offset: 2px;
+}
+
+/* ─── Shared components ────────────────────────────────────────────────── */
+@layer components {
+
+  /* Card: one surface, one radius, no blur */
+  .card {
+    border-radius: 12px;
+    border: 1px solid var(--sphere-border);
+    background: var(--sphere-card);
   }
-  
-  /* Dark Mode Styles */
-  body.dark-mode {
-    background-color: #121212;
-    color: #ffffff;
+  .panel {
+    border-radius: 16px;
+    border: 1px solid var(--sphere-border);
+    background: var(--sphere-card);
+    box-shadow: var(--shadow-float);
   }
-  
-  /* Sidebar example */
-  .light-mode .sidebar {
-    background-color: #f4f4f4;
+
+  /* Buttons: 36 tall, 10 radius, flat */
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color var(--dur-fast) var(--ease),
+                background-color var(--dur-fast) var(--ease),
+                border-color var(--dur-fast) var(--ease),
+                opacity var(--dur-fast) var(--ease),
+                transform var(--dur-fast) var(--ease);
   }
-  
-  .dark-mode .sidebar {
-    background-color: #1f1f1f;
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-ghost:active { transform: scale(0.98); }
+  .btn-primary:disabled,
+  .btn-secondary:disabled,
+  .btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--sphere-text);
+    color: var(--sphere-base);
   }
-  
-  /* TopBar example */
-  .light-mode .top-bar {
-    background-color: #ffffff;
+  .btn-primary:hover:not(:disabled) { opacity: 0.88; }
+
+  .btn-secondary {
+    background: var(--sphere-elevated);
+    color: var(--sphere-text);
+    border: 1px solid var(--sphere-border);
   }
-  
-  .dark-mode .top-bar {
-    background-color: #333333;
+  .btn-secondary:hover:not(:disabled) { background: var(--sphere-muted); }
+  .btn-secondary[aria-pressed="true"] {
+    background: var(--sphere-accent-soft);
+    border-color: var(--sphere-accent);
+    color: var(--sphere-accent-text);
   }
-  
-  /* Add more components as needed */
-  
+
+  .btn-ghost { color: var(--sphere-subtext); }
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--sphere-text);
+    background: var(--sphere-elevated);
+  }
+
+  .btn-accent {
+    background: var(--sphere-accent);
+    color: var(--sphere-accent-ink);
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--sphere-subtext);
+    transition: color var(--dur-fast) var(--ease),
+                background-color var(--dur-fast) var(--ease);
+  }
+  .icon-btn:hover { color: var(--sphere-text); background: var(--sphere-elevated); }
+
+  /* Inputs */
+  .input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--sphere-border);
+    background: var(--sphere-elevated);
+    color: var(--sphere-text);
+    font-size: 14px;
+    transition: border-color var(--dur-fast) var(--ease);
+  }
+  textarea.input { height: auto; padding: 12px; resize: none; }
+  .input::placeholder { color: var(--sphere-faded); }
+  .input:hover { border-color: color-mix(in srgb, var(--sphere-text) 20%, transparent); }
+  .input:focus { outline: none; border-color: var(--sphere-accent); }
+  .input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .field-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sphere-subtext);
+  }
+
+  /* Page structure */
+  .page { padding: 32px 24px; max-width: 1200px; margin: 0 auto; }
+  .page-title {
+    font-size: 28px;
+    line-height: 32px;
+    font-weight: 500;
+    color: var(--sphere-text);
+  }
+  .page-sub { margin-top: 4px; font-size: 14px; color: var(--sphere-subtext); }
+  .section-title {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 500;
+    color: var(--sphere-text);
+  }
+  /* Small caption above a title. Sentence case, no tracking */
+  .section-label {
+    margin-bottom: 4px;
+    font-size: 13px;
+    color: var(--sphere-faded);
+  }
+  .meta {
+    font-family: 'Geist Mono', ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--sphere-faded);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Rows and tabs */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .row:hover { background: var(--sphere-elevated); }
+
+  .tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 12px;
+    background: var(--sphere-elevated);
+  }
+  .tab {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sphere-subtext);
+    transition: color var(--dur-fast) var(--ease),
+                background-color var(--dur-fast) var(--ease);
+  }
+  .tab:hover { color: var(--sphere-text); }
+  .tab[aria-selected="true"],
+  .tab.active {
+    background: var(--sphere-card);
+    color: var(--sphere-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    background: var(--sphere-elevated);
+    color: var(--sphere-subtext);
+  }
+  .keycap {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 4px;
+    border: 1px solid var(--sphere-border);
+    font-family: 'Geist Mono', ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--sphere-faded);
+  }
+
+  /* Sidebar nav link: 36 tall */
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--sphere-subtext);
+    transition: color var(--dur-fast) var(--ease),
+                background-color var(--dur-fast) var(--ease);
+  }
+  .nav-link:hover { color: var(--sphere-text); background: var(--sphere-elevated); }
+  .nav-link.active {
+    color: var(--sphere-text);
+    background: var(--sphere-elevated);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .nav-link.active .nav-icon { color: var(--sphere-accent-text); }
+
+  /* Signature: level meter, shown only while audio plays */
+  .level-meter {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+  }
+  .level-meter > span {
+    width: 3px;
+    height: 14px;
+    border-radius: 1px;
+    background: var(--sphere-accent);
+    transform-origin: bottom;
+    animation: level 0.9s var(--ease) infinite;
+  }
+  .level-meter > span:nth-child(2) { animation-delay: 0.15s; }
+  .level-meter > span:nth-child(3) { animation-delay: 0.3s; }
+  .level-meter.paused > span { animation: none; transform: scaleY(0.3); }
+
+  /* Progress slider */
+  .progress-slider {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    cursor: pointer;
+    appearance: none;
+    background: var(--sphere-muted);
+  }
+  .progress-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    opacity: 0;
+    background: var(--sphere-text);
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .progress-slider:hover::-webkit-slider-thumb { opacity: 1; }
+
+  /* Loading skeleton: neutral tone shift */
+  .skeleton {
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--sphere-elevated) 25%, var(--sphere-muted) 50%, var(--sphere-elevated) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s linear infinite;
+  }
+
+  /* Entrance: one short fade and rise */
+  .enter { animation: enter var(--dur-enter) var(--ease) both; }
+}
+
+/* ─── Keyframes ────────────────────────────────────────────────────────── */
+@keyframes level {
+  0%, 100% { transform: scaleY(0.3); }
+  50%      { transform: scaleY(1); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+@keyframes enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-meter > span,
+  .skeleton,
+  .enter { animation: none; }
+}

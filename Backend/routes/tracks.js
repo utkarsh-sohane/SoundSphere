@@ -2,7 +2,9 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { parseFile } from "music-metadata";
+import mongoose from 'mongoose';
 import Track from '../models/Track.js';
+import UserTrack from '../models/UserTrack.js';
 import Comment from '../models/Comment.js';
 import { handleFormidable, storeFile } from '../utils/file.js';
 import { authenticateToken, isAdmin } from '../utils/auth.js';
@@ -30,12 +32,15 @@ router.get('/', async (req, res) => {
   res.status(200).json(globalPlaylist);
 });
 
-// GET a track by ID or all tracks
+// GET a track by ID or all tracks. Falls back to Drive uploads so the
+// Now Playing page works for a user's own tracks too.
 router.get('/:trackId?', async (req, res) => {
   const { trackId } = req.params;
   try {
     if (trackId) {
-      const track = await Track.findById(trackId).lean();
+      if (!mongoose.Types.ObjectId.isValid(trackId)) return res.status(400).json({ error: 'Invalid track id' });
+      const track = (await Track.findById(trackId).lean()) || (await UserTrack.findById(trackId).lean());
+      if (!track) return res.status(404).json({ error: 'Track not found' });
       res.status(200).json(track);
     } else {
       const tracks = await Track.find({}).lean();
@@ -180,18 +185,16 @@ router.delete('/:trackId', [authenticateToken, isAdmin], async (req, res) => {
 router.get('/:trackId/comments', async (req, res) => {
   const { trackId } = req.params;
 
+  if (!mongoose.Types.ObjectId.isValid(trackId)) return res.status(400).json({ message: 'Invalid track ID' });
+
   try {
-    const track = await Track
-      .findById(trackId)
-      .populate({
-        path: 'comments',
-        populate: {
-          path: 'userId',
-          select: '_id name avatar'
-        }
-      })
+    // Every comment stores its trackId, so this covers library and Drive tracks alike
+    const comments = await Comment
+      .find({ trackId })
+      .sort({ timestamp: 1 })
+      .populate('userId', '_id name avatar')
       .lean();
-    res.status(200).json(track.comments || []);
+    res.status(200).json(comments);
   } catch (error) {
     console.error('Failed to fetch comments:', error);
     res.status(500).json({ message: error.message });
@@ -204,15 +207,25 @@ router.post('/:trackId/comments', authenticateToken, async (req, res) => {
   const userId = req.user.id;
   const { content, timestamp } = req.body;
 
+  if (!String(content || '').trim()) return res.status(400).json({ message: 'Comment is empty' });
+
+  if (!mongoose.Types.ObjectId.isValid(trackId)) return res.status(400).json({ message: 'Invalid track ID' });
+
   try {
-    const comment = new Comment({
+    const [inLibrary, inDrive] = await Promise.all([
+      Track.exists({ _id: trackId }),
+      UserTrack.exists({ _id: trackId }),
+    ]);
+    if (!inLibrary && !inDrive) return res.status(404).json({ message: 'Track not found' });
+
+    const comment = await Comment.create({
       userId,
-      content,
-      timestamp,
+      content: String(content).trim(),
+      timestamp: timestamp || Date.now(),
       trackId
     });
-    await comment.save();
-    await Track.findByIdAndUpdate(trackId, { $addToSet: { comments: comment._id } });
+    // Library tracks also keep a list of their comment IDs
+    if (inLibrary) await Track.findByIdAndUpdate(trackId, { $addToSet: { comments: comment._id } });
     res.status(201).json(comment);
   } catch (error) {
     console.error('Failed to post comment:', error);

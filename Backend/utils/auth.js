@@ -45,4 +45,16 @@ const verifyToken = (token) => {
   }
 };
 
-export { authenticateToken, generateToken, verifyToken, isAdmin };
+const optionalAuthenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (token == null) return next();
+
+  jwt.verify(token, secretKey, (err, user) => {
+    if (!err) req.user = user;
+    next();
+  });
+};
+
+export { authenticateToken, optionalAuthenticateToken, generateToken, verifyToken, isAdmin };

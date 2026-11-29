@@ -2,7 +2,7 @@ import express from 'express';
 import User from '../models/User.js';
 import Post from '../models/Post.js';
 import bcrypt from 'bcryptjs';
-import { addFavoriteStatus } from '../utils/tracks.js';
+import { addFavoriteStatus, loadFavoriteTracks } from '../utils/tracks.js';
 import { authenticateToken } from '../utils/auth.js';
 import { handleFormidable, storeFile } from '../utils/file.js';
 
@@ -201,11 +201,13 @@ router.get('/:userId/favorites', authenticateToken, async (req, res) => {
   }
 
   try {
-    const user = await User.findById(userId).populate('favorites').lean();
+    const user = await User.findById(userId).select('favorites').lean();
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
-    const tracksWithFavoriteStatus = await addFavoriteStatus(userId, user.favorites);
+    const tracks = await loadFavoriteTracks(user.favorites);
+    // Favorite status is relative to the viewer, not the profile owner
+    const tracksWithFavoriteStatus = await addFavoriteStatus(req.user.id, tracks);
     res.status(200).json(tracksWithFavoriteStatus);
   } catch (error) {
     console.error('Failed to retrieve favorites:', error);

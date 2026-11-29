@@ -1,28 +1,39 @@
 import { Link } from "react-router-dom";
 import UserForm from '../../components/UserForm';
-import { useTranslation } from 'react-i18next';
+import { ArrowLeft, Music2 } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 const Register = () => {
-  const { t } = useTranslation();
-
   return (
-    <div className="flex flex-col items-center justify-center py-2 ">
-      <div className="bg-white rounded shadow-md px-12 py-8">
-
-        <div className='flex justify-between pb-8'>
-          <Link to="/" className='flex items-center'>
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-5 mt-0.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-            </svg>
-            {t("homepage")}
-          </Link>
-          <Link to="/users/login" className='pr-2'>{t("login")}</Link>
+    <div className="min-h-full flex items-center justify-center p-6">
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-md"
+      >
+        <div className="flex flex-col items-center mb-8">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-sphere-accent">
+            <Music2 size={24} strokeWidth={1.5} style={{ color: 'var(--sphere-accent-ink)' }} />
+          </div>
+          <h1 className="page-title">Create account</h1>
         </div>
 
-        <h2 className="text-lg font-bold mb-8">{t("newUserRegister")}</h2>
+        <div className="card p-6">
+          <UserForm />
+          <p className="text-center text-sm text-sphere-subtext mt-4">
+            Already registered?{' '}
+            <Link to="/users/login" className="text-sphere-accent-text hover:underline font-medium">Sign in</Link>
+          </p>
+        </div>
 
-        <UserForm />
-      </div>
+        <div className="mt-4 text-center">
+          <Link to="/" className="inline-flex items-center gap-2 text-sphere-faded hover:text-sphere-text transition-colors text-sm">
+            <ArrowLeft size={16} strokeWidth={1.5} />
+            Back to home
+          </Link>
+        </div>
+      </motion.div>
     </div>
   );
 };

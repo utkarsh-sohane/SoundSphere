@@ -1,7 +1,10 @@
 import express from 'express';
 import cors from 'cors';
 import 'dotenv/config';
-import { authenticateToken } from './utils/auth.js';
+import { authenticateToken, optionalAuthenticateToken } from './utils/auth.js';
+import cultureRouter from './routes/culture.js';
+import { startNewsFeed } from './utils/newsFeed.js';
+import { setIO } from './utils/socket.js';
 import playlistRouter from './routes/playlists.js';
 import tracksRouter from './routes/tracks.js';
 import messagesRouter from './routes/messages.js';
@@ -11,6 +14,7 @@ import loginRouter from './routes/login.js';
 import postsRouter from './routes/posts.js';
 import searchRouter from './routes/search.js';
 import usersRouter from './routes/users.js';
+import aiRouter from './routes/ai.js';
 
 import dbConnect from './utils/dbConnect.js';
 await dbConnect();
@@ -23,14 +27,28 @@ import { sendMessage } from './utils/userUtils.js';
 const app = express();
 const port = process.env.PORT || 8000;
 
+// Sites allowed to call the API and open a socket. Local dev ports are always
+// allowed; add the deployed frontend with CLIENT_ORIGIN (comma-separated, no trailing slash).
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:4173',
+  'http://localhost:3000',
+  'http://localhost:8000',
+  ...(process.env.CLIENT_ORIGIN || '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean),
+];
+const corsOptions = {
+  // Requests with no Origin header (curl, server-to-server) are allowed
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
+  credentials: true,
+};
+
 const server = createServer(app);
 const io = new Server(server, {
-  cors: {
-    origin: "http://localhost:8000",  // Replace with your client's URL
-    methods: ["GET", "POST"],
-    credentials: true
-  }
+  cors: { ...corsOptions, methods: ['GET', 'POST'] }
 });
+
+setIO(io);
+startNewsFeed().catch((e) => console.error('Could not start news feed:', e.message));
 
 // Handling socket.io connections
 io.on('connection', (socket) => {
@@ -57,7 +75,7 @@ io.on('connection', (socket) => {
 });
 
 // Express middleware setup
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.static('public'));
 app.use(express.json());
 
@@ -67,6 +85,7 @@ app.use('/api/playlists', authenticateToken, playlistRouter);
 app.use('/api/drive', authenticateToken, driveRouter);
 app.use('/api/posts', authenticateToken, postsRouter);
 app.use('/api/messages', authenticateToken, messagesRouter);
+app.use('/api/ai', authenticateToken, aiRouter);
 
 // Partly protected routes
 app.use('/api/users', usersRouter);
@@ -75,6 +94,7 @@ app.use('/api/tracks', tracksRouter);
 // Public routes
 app.use('/api/login', loginRouter);
 app.use('/api/search', searchRouter);
+app.use('/api/culture', optionalAuthenticateToken, cultureRouter);
 
 // Start the server with Socket.IO
 server.listen(port, () => {

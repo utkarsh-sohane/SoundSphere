@@ -24,7 +24,10 @@ const EditPlaylist = () => {
   return playlistData ? (
     <PlaylistForm {...playlistData} />
   ) : (
-    <div>Loading...</div>
+    <div className="page">
+      <div className="skeleton h-8 w-48 mb-6" />
+      <div className="skeleton w-40 h-40 rounded-xl" />
+    </div>
   );
 };
 

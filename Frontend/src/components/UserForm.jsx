@@ -5,6 +5,8 @@ import { formatImageUrl } from '../utils/url';
 import { useDispatch } from 'react-redux';
 import { setName as setGlobalName, setAvatar as setGlobalAvatar } from '../redux/actionCreators';
 import { useTranslation } from 'react-i18next';
+import { Camera, Eye, EyeOff } from 'lucide-react';
+import { Field } from './FormParts';
 
 const UserForm = ({
   _id: userId,
@@ -16,8 +18,10 @@ const UserForm = ({
   const [username, setUsername] = useState(initialUsername);
   const [name, setName] = useState(initialName);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [avatar, setAvatar] = useState(initialAvatar);
   const [avatarFile, setAvatarFile] = useState(null);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -25,9 +29,7 @@ const UserForm = ({
     const file = ev.target.files[0];
     if (file) {
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setAvatar(reader.result);
-      };
+      reader.onloadend = () => setAvatar(reader.result);
       reader.readAsDataURL(file);
       setAvatarFile(file);
     }
@@ -35,123 +37,110 @@ const UserForm = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    let useDefaultAvatar = false;
-    if (avatar.includes('/assets/default-avatar-s.png')) {
-      useDefaultAvatar = true;
-    }
-
-    // const formData = { username, name, password };
+    setLoading(true);
+    const useDefaultAvatar = avatar.includes('/assets/default-avatar-s.png');
     const formData = new FormData();
     formData.append('username', username);
     formData.append('name', name);
     formData.append('password', password);
     formData.append('useDefaultAvatar', useDefaultAvatar);
-    if (avatarFile) {
-      formData.append('avatar', avatarFile);
-    }
+    if (avatarFile) formData.append('avatar', avatarFile);
 
-    if (userId) {
-      try {
+    try {
+      if (userId) {
         const response = await axios.put(import.meta.env.VITE_SERVER_URL + `/api/users`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
+          headers: { 'Content-Type': 'multipart/form-data' }
         });
         if (response.status === 200) {
-          // alert('用户信息已更新');
           dispatch(setGlobalName(name));
-          const newAvatar = response.data.user.avatar;
-          if (newAvatar) {
-            dispatch(setGlobalAvatar(newAvatar));
-          }
+          if (response.data.user?.avatar) dispatch(setGlobalAvatar(response.data.user.avatar));
           navigate(-1);
-        } else {
-          console.error('Update failed', response.data);
         }
-      } catch (error) {
-        if (error.response.status === 409) {
-          alert('用户名已被注册');
-        } else {
-          alert(`更新失败: ${error.response.data.message}`);
-        }
-        console.error('Update failed', error.response.data);
-      }
-    } else {
-      try {
+      } else {
         const response = await axios.post(import.meta.env.VITE_SERVER_URL + '/api/users', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
+          headers: { 'Content-Type': 'multipart/form-data' }
         });
         if (response.status === 201) {
           alert(t("registerSuccess"));
           navigate('/users/login');
-        } else {
-          console.error('Registration failed', response.data);
         }
-      } catch (error) {
-        if (error.response.status === 409) {
-          alert(t("usernameExists"));
-        }
-        console.error('Registration failed', error.response.data);
       }
+    } catch (error) {
+      if (error.response?.status === 409) alert(t("usernameExists"));
+      else alert('Something went wrong. Try again');
+      console.error(error);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <>
-      <form onSubmit={handleSubmit}>
-        <label htmlFor="username" className="block mb-2">{t("avatar")}</label>
-        <label className="my-2 mx-auto cursor-pointer relative flex w-36 h-36">
-          <input type="file" className="hidden" onChange={handleAvatarChange} />
-          <img src={formatImageUrl(avatar)} className="w-full h-full object-cover border rounded-lg" />
-          <div className="absolute inset-0 flex items-center justify-center bg-white bg-opacity-50 opacity-0 hover:opacity-100 transition-opacity duration-300">
-            <span className="text-black font-semibold">{t("changeAvatar")}</span>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div>
+        <span className="field-label">Photo</span>
+        <label className="cursor-pointer relative inline-flex group">
+          <img src={formatImageUrl(avatar)} className="w-24 h-24 object-cover rounded-full" alt="Avatar" />
+          <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+            <Camera size={20} strokeWidth={1.5} className="text-white" />
           </div>
+          <input type="file" className="hidden" accept="image/*" onChange={handleAvatarChange} />
         </label>
-        <div className="mb-4">
-          <label htmlFor="username" className="block mb-2">{t("username")}</label>
+      </div>
+
+      <Field label="Username">
+        <input
+          type="text"
+          id="username"
+          name="username"
+          required
+          value={username}
+          onChange={e => setUsername(e.target.value)}
+          className="input"
+          autoComplete="username"
+        />
+      </Field>
+
+      <Field label="Display name">
+        <input
+          type="text"
+          id="name"
+          name="name"
+          required
+          value={name}
+          onChange={e => setName(e.target.value)}
+          className="input"
+        />
+      </Field>
+
+      <Field label="Password">
+        <div className="relative">
           <input
-            type="text"
-            id="username"
-            name="username"
-            required
-            className="w-full p-2 border border-gray-300 rounded"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </div>
-        <div className="mb-4">
-          <label htmlFor="name" className="block mb-2">{t("name")}</label>
-          <input
-            type="text"
-            id="name"
-            name="name"
-            required
-            className="w-full p-2 border border-gray-300 rounded"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-        <div className="mb-6">
-          <label htmlFor="password" className="block mb-2">{t("password")}</label>
-          <input
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             id="password"
             name="password"
             required
             autoComplete="on"
-            className="w-full p-2 border border-gray-300 rounded"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={e => setPassword(e.target.value)}
+            className="input pr-10"
           />
+          <button
+            type="button"
+            onClick={() => setShowPassword(s => !s)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-sphere-faded hover:text-sphere-text transition-colors"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
+          </button>
         </div>
-        <button type="submit" className="w-full p-3 bg-orange-400 text-white rounded hover:bg-orange-500">
-          {userId ? t("update") : t("register")}
-        </button>
-      </form>
-    </>
+      </Field>
+
+      <button type="submit" disabled={loading} className="btn-primary w-full !h-10 mt-1">
+        {loading ? (
+          <div className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+        ) : (userId ? 'Save changes' : 'Create account')}
+      </button>
+    </form>
   );
 };
 

@@ -45,7 +45,7 @@ Inside the backend directory, create a `.env` file specifying environment variab
 
 ```env
 PORT=""            # The port for backend
-MONGO_URI=""       # MongoDB URI, local or cloud. E.g., "mongodb://localhost:27017/zero-music"
+MONGO_URI=""       # MongoDB URI, local or cloud. E.g., "mongodb://localhost:27017/soundsphere"
 JWT_SECRET_KEY=""  # Secret key for JWT, which can be generated using `openssl rand -base64 64`
 ```
 

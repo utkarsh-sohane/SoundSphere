@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema({
   followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   location: { type: String, required: false },
   posts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
+  readCultureNews: [{ type: mongoose.Schema.Types.ObjectId, ref: 'CultureNews' }],
 });
 
 export default mongoose.models.User || mongoose.model('User', userSchema);

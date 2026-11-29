@@ -2,17 +2,27 @@ import express from 'express';
 import { parseFile } from 'music-metadata';
 import User from '../models/User.js';
 import UserTrack from '../models/UserTrack.js';
-import { handleFormidable, storeFile } from '../utils/file.js';
+import { handleFormidable, storeFile, fieldValue, firstFile } from '../utils/file.js';
+import { addFavoriteStatus } from '../utils/tracks.js';
 
 const router = express.Router();
 
-router.get('/', async (req, res) => {
-  const userId = req.user.id;
-  
+const DEFAULT_COVER = '/assets/default-cover-1.png';
+
+const readDuration = async (filePath) => {
   try {
-    const user = await User.findById(userId).populate("drive");
-    const driveTracks = user.drive || [];
-    res.status(200).json(driveTracks);
+    const metadata = await parseFile(filePath);
+    return Math.round(metadata.format.duration || 0);
+  } catch (error) {
+    console.error('Error reading metadata', error.message);
+    return 0;
+  }
+};
+
+router.get('/', async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).populate('drive').lean();
+    res.status(200).json(await addFavoriteStatus(req.user.id, user?.drive || []));
   } catch (error) {
     console.error('Failed to retrieve drive tracks:', error);
     res.status(500).json({ success: false, error: 'Failed to retrieve drive tracks' });
@@ -25,6 +35,7 @@ router.get('/:trackId?', async (req, res) => {
   try {
     if (trackId) {
       const track = await UserTrack.findById(trackId).lean();
+      if (!track) return res.status(404).json({ error: 'Track not found' });
       res.status(200).json(track);
     } else {
       const tracks = await UserTrack.find({}).lean();
@@ -38,7 +49,7 @@ router.get('/:trackId?', async (req, res) => {
 router.delete('/:trackId', async (req, res) => {
   const { trackId } = req.params;
   const userId = req.user.id;
-  
+
   try {
     await UserTrack.findByIdAndDelete(trackId);
     await User.findByIdAndUpdate(userId, { $pull: { drive: trackId } });
@@ -49,110 +60,80 @@ router.delete('/:trackId', async (req, res) => {
   }
 });
 
+// Title and artist tags embedded in the audio file, if any
+const readFileTags = async (filePath) => {
+  try {
+    const { common } = await parseFile(filePath, { duration: false });
+    return { title: common.title?.trim(), artist: common.artist?.trim() };
+  } catch {
+    return {};
+  }
+};
+
 router.post('/', handleFormidable, async (req, res) => {
   const userId = req.user.id;
-    const { fields, files } = req;
-  const title = fields.title[0];
-  const artist = fields.artist[0];
-  const newFilename = `${userId} - ${title} - ${artist}`;
+  const trackFile = firstFile(req.files, 'track');
+  const coverFile = firstFile(req.files, 'cover');
+  if (!trackFile) return res.status(400).json({ error: 'Choose an audio file to upload' });
 
-  let trackDuration = 0;
-  let trackPath = '';
-  let coverPath = '';
-
-  // Process track file
-  if (files.track) {
-    const file = Array.isArray(files.track) ? files.track[0] : files.track;
-    const result = await storeFile(file, 'driveTracks', newFilename);
-    trackPath = result.webPath;
-
-    // Read music metadata
-    try {
-      const metadata = await parseFile(result.newPath);
-      trackDuration = Math.round(metadata.format.duration);
-    } catch (error) {
-      console.error('Error reading metadata', error);
-      res.status(500).json({ error: 'Failed to read file metadata' });
-      return;
-    }
+  // Fill blank fields from the file's own tags
+  let title = fieldValue(req.fields, 'title');
+  let artist = fieldValue(req.fields, 'artist');
+  if (!title || !artist) {
+    const tags = await readFileTags(trackFile.filepath);
+    title = title || tags.title || '';
+    artist = artist || tags.artist || '';
   }
-
-  // Process cover file
-  if (files.cover) {
-    const file = Array.isArray(files.cover) ? files.cover[0] : files.cover;
-    const result = await storeFile(file, 'driveCovers', newFilename);
-    coverPath = result.webPath;
+  if (!title || !artist) {
+    return res.status(400).json({ error: 'This file has no title or artist tags. Enter them before uploading' });
   }
-
-  const updateData = {
-    title: title,
-    artist: artist,
-    duration: trackDuration > 0 ? trackDuration : undefined,
-    cover: coverPath || undefined,
-    track: trackPath || undefined,
-  };
 
   try {
-    const track = new UserTrack(updateData);
-    await track.save();
+    const baseName = `${userId} - ${title} - ${artist}`;
+
+    const stored = await storeFile(trackFile, 'driveTracks', baseName);
+    const duration = await readDuration(stored.newPath);
+
+    let cover = DEFAULT_COVER;
+    if (coverFile) cover = (await storeFile(coverFile, 'driveCovers', baseName)).webPath;
+
+    const track = await UserTrack.create({ title, artist, duration, cover, track: stored.webPath });
     await User.findByIdAndUpdate(userId, { $addToSet: { drive: track._id } });
     res.status(201).json({ message: 'Track created', data: track });
   } catch (error) {
-    console.error('Database operation failed', error);
-    res.status(500).json({ error: 'Database operation failed' });
+    console.error('Drive upload failed', error);
+    res.status(500).json({ error: 'Upload failed' });
   }
 });
 
-// PUT update a track
+// PUT update a track. Only fields that were sent are changed
 router.put('/:trackId', handleFormidable, async (req, res) => {
   const { trackId } = req.params;
-  const { fields, files } = req;
-  const title = fields.title[0];
-  const artist = fields.artist[0];
-  const newFilename = `${title} - ${artist}`;
+  const userId = req.user.id;
+  const title = fieldValue(req.fields, 'title');
+  const artist = fieldValue(req.fields, 'artist');
+  const trackFile = firstFile(req.files, 'track');
+  const coverFile = firstFile(req.files, 'cover');
 
-  let trackDuration = 0;
-  let trackPath = '';
-  let coverPath = '';
-
-  // Process track file
-  if (files.track) {
-    const file = Array.isArray(files.track) ? files.track[0] : files.track;
-    const result = await storeFile(file, 'driveTracks', newFilename);
-    trackPath = result.webPath;
-
-    // Read music metadata
-    try {
-      const metadata = await parseFile(result.newPath);
-      trackDuration = Math.round(metadata.format.duration);
-    } catch (error) {
-      console.error('Error reading metadata', error);
-      res.status(500).json({ error: 'Failed to read file metadata' });
-      return;
-    }
-  }
-
-  // Process cover file
-  if (files.cover) {
-    const file = Array.isArray(files.cover) ? files.cover[0] : files.cover;
-    const result = await storeFile(file, 'driveCovers', newFilename);
-    coverPath = result.webPath;
-  }
-
-  const updateData = {
-    title: title,
-    artist: artist,
-    duration: trackDuration,
-    cover: coverPath || undefined,
-    track: trackPath || undefined,
-  };
+  if (!title || !artist) return res.status(400).json({ error: 'Title and artist are required' });
 
   try {
-    const track = await UserTrack.findByIdAndUpdate(trackId, updateData, { new: true });
+    const baseName = `${userId} - ${title} - ${artist}`;
+    const update = { title, artist };
+
+    if (trackFile) {
+      const stored = await storeFile(trackFile, 'driveTracks', baseName);
+      update.track = stored.webPath;
+      update.duration = await readDuration(stored.newPath);
+    }
+    if (coverFile) update.cover = (await storeFile(coverFile, 'driveCovers', baseName)).webPath;
+
+    const track = await UserTrack.findByIdAndUpdate(trackId, update, { new: true });
+    if (!track) return res.status(404).json({ error: 'Track not found' });
     res.status(200).json({ message: 'Track updated', data: track });
   } catch (error) {
-    console.error('Database operation failed', error);
-    res.status(500).json({ error: 'Database operation failed' });
+    console.error('Drive update failed', error);
+    res.status(500).json({ error: 'Update failed' });
   }
 });
 
